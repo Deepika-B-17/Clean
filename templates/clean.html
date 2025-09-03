@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+  <h3>✅ Mark as Cleaned</h3>
+  <div class="mb-3">
+    <strong>Location:</strong> {{ report['location'] }}<br>
+    <small class="text-muted">Reported at {{ report['created_at'] }}</small>
+    <div class="mt-2">
+      <img src="{{ url_for('uploaded_file', filename=report['photo']) }}" 
+           onerror="this.onerror=null; this.src='https://placehold.co/600x400?text=Image+Not+Found';"
+           class="img-fluid" alt="Original report">
+    </div>
+  </div>
+
+  <form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <div class="mb-3">
+      <label class="form-label">Upload cleaned photo (optional but recommended)</label>
+      <input class="form-control" type="file" name="cleaned_photo" accept="image/*" capture="environment">
+      <div class="form-text">Accepted formats: PNG, JPG, JPEG, GIF, WEBP</div>
+    </div>
+    <button class="btn btn-success">Save</button>
+    <a class="btn btn-secondary" href="{{ url_for('reports') }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

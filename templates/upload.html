@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+  <h3 class="mb-3">📸 Submit a Report</h3>
+  <form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <div class="mb-3">
+      <label class="form-label">Location (Street / Area / City) *</label>
+      <input class="form-control" type="text" name="location" required placeholder="e.g., MG Road, Puducherry">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Note (optional)</label>
+      <textarea class="form-control" name="note" rows="2" placeholder="Add a short note..."></textarea>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Photo *</label>
+      <input class="form-control" type="file" name="photo" accept="image/*" capture="environment" required>
+      <div class="form-text">On phone, camera will open directly. Accepted formats: PNG, JPG, JPEG, GIF, WEBP</div>
+    </div>
+    <button class="btn btn-success px-4">Submit</button>
+  </form>
+</div>
+{% endblock %}

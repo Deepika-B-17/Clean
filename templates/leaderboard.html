@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">🏆 Leaderboards</h3>
+
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5>Top Locations (most reported)</h5>
+      <table class="table table-sm align-middle mt-2">
+        <thead><tr><th>#</th><th>Location</th><th>Reports</th></tr></thead>
+        <tbody>
+          {% for row in top_locations %}
+          <tr><td>{{ loop.index }}</td><td>{{ row['location'] }}</td><td>{{ row['total'] }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-center text-muted">No data available</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card p-3">
+      <h5>Top Cleaners (by worker)</h5>
+      <table class="table table-sm align-middle mt-2">
+        <thead><tr><th>#</th><th>Worker</th><th>Cleaned</th></tr></thead>
+        <tbody>
+          {% for row in top_cleaners %}
+          <tr><td>{{ loop.index }}</td><td>{{ row['worker'] }}</td><td>{{ row['total'] }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-center text-muted">No data available</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">🗂️ All Reports</h3>
+
+{% if not reports %}
+  <div class="alert alert-secondary">No reports yet. Be the first to submit!</div>
+{% endif %}
+
+<div class="row g-4">
+  {% for r in reports %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100">
+      <img src="{{ url_for('uploaded_file', filename=r['photo']) }}" 
+           onerror="this.onerror=null; this.src='https://placehold.co/600x400?text=Image+Not+Found';"
+           class="card-img-top" alt="Report photo">
+      <div class="card-body">
+        <h5 class="card-title">{{ r['location'] }}</h5>
+        <p class="card-text">{{ r['note'] or "—" }}</p>
+        <p class="text-muted mb-2">📅 {{ r['created_at'] }}</p>
+
+        {% if r['cleaned'] %}
+          <span class="badge bg-success mb-2">Cleaned</span>
+          {% if r['cleaned_photo'] %}
+            <div class="mt-2">
+              <small class="text-muted">After clean:</small>
+              <img src="{{ url_for('uploaded_file', filename=r['cleaned_photo']) }}" 
+                   onerror="this.onerror=null; this.src='https://placehold.co/600x400?text=Cleaned+Image+Missing';"
+                   class="img-fluid mt-1" alt="Cleaned photo">
+            </div>
+          {% endif %}
+          <div class="mt-2">
+            <small class="text-muted">By: {{ r['cleaned_by'] or "N/A" }} at {{ r['cleaned_at'] or "" }}</small>
+          </div>
+        {% else %}
+          <span class="badge bg-danger">Not cleaned</span>
+        {% endif %}
+      </div>
+      {% if session.get('worker_name') %}
+      <div class="card-footer d-flex gap-2">
+        {% if not r['cleaned'] %}
+          <a href="{{ url_for('clean', report_id=r['id']) }}" class="btn btn-sm btn-warning">Mark Cleaned</a>
+        {% endif %}
+        <form method="POST" action="{{ url_for('delete_report', report_id=r['id']) }}"
+              onsubmit="return confirm('Delete this report (and photos) permanently?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
