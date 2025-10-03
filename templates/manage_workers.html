@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+  <h3>👥 Manage Workers</h3>
+
+  <form method="POST" class="mb-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <div class="row g-2">
+      <div class="col-md-5">
+        <input type="text" name="name" class="form-control" placeholder="Worker Name" required>
+      </div>
+      <div class="col-md-5">
+        <input type="text" name="phone" class="form-control" placeholder="Phone Number" required>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Add</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in workers %}
+        <tr>
+          <td>{{ w['name'] }}</td>
+          <td>{{ w['phone'] }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('delete_worker', worker_name=w['name']) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this worker?')">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

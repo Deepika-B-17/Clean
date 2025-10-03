@@ -1,11 +1,13 @@
 import os
 import sqlite3
+import re
 from datetime import datetime
 from flask import (
     Flask, render_template, request, redirect,
     url_for, send_from_directory, session, flash
 )
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError
 
 # -------------------------------
@@ -24,6 +26,12 @@ csrf = CSRFProtect(app)
 # -------------------------------
 # Utility functions
 # -------------------------------
+# Use hashed password for admin
+ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH")
+if not ADMIN_PASSWORD_HASH:
+    # Generate a hash for the default password (only in development)
+    ADMIN_PASSWORD_HASH = generate_password_hash("superadmin123")
+
 def allowed_file(filename):
     """Check if the uploaded file is an allowed image type."""
     if not filename:
@@ -50,6 +58,11 @@ def login_required():
         flash("Please login as worker.")
         return False
     return True
+
+def validate_phone(phone):
+    """Validate phone number format."""
+    pattern = r'^\+?[0-9]{7,15}$'  # Basic international phone format
+    return re.match(pattern, phone) is not None
 
 # -------------------------------
 # DB helpers
@@ -128,13 +141,23 @@ def report():
 
 @app.route("/reports")
 def reports():
+    page = request.args.get('page', 1, type=int)
+    per_page = 9  # 3x3 grid
+    
     with db() as con:
+        total = con.execute("SELECT COUNT(*) FROM reports").fetchone()[0]
+        offset = (page - 1) * per_page
         rows = con.execute(
-            "SELECT * FROM reports ORDER BY created_at DESC"
+            "SELECT * FROM reports ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            (per_page, offset)
         ).fetchall()
+    
     # Convert to list of dictionaries for template compatibility
     reports_list = [dict(row) for row in rows]
-    return render_template("reports.html", reports=reports_list, title="Reports")
+    total_pages = (total + per_page - 1) // per_page
+    
+    return render_template("reports.html", reports=reports_list, title="Reports",
+                          page=page, total_pages=total_pages)
 
 @app.route("/uploads/<path:filename>")
 def uploaded_file(filename):
@@ -165,9 +188,15 @@ def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         phone = request.form.get("phone", "").strip()
+        
         if not name or not phone:
             flash("Name and phone are required.")
             return redirect(url_for("register"))
+            
+        if not validate_phone(phone):
+            flash("Please enter a valid phone number.")
+            return redirect(url_for("register"))
+            
         with db() as con:
             try:
                 con.execute("INSERT INTO workers(name, phone) VALUES (?,?)", (name, phone))
@@ -176,6 +205,64 @@ def register():
             except sqlite3.IntegrityError:
                 flash("Worker name already exists.")
     return render_template("register.html", title="Worker Register")
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "POST":
+        password = request.form.get("password", "").strip()
+        if check_password_hash(ADMIN_PASSWORD_HASH, password):
+            session["is_admin"] = True
+            flash("Admin logged in.")
+            return redirect(url_for("manage_workers"))
+        flash("Invalid password.")
+    return render_template("admin_login.html", title="Admin Login")
+
+@app.route("/admin/logout")
+def admin_logout():
+    session.pop("is_admin", None)
+    flash("Admin logged out.")
+    return redirect(url_for("home"))
+
+@app.route("/admin/workers", methods=["GET", "POST"])
+def manage_workers():
+    if not session.get("is_admin"):
+        flash("Admin login required.")
+        return redirect(url_for("admin_login"))
+
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        
+        if not name or not phone:
+            flash("Name and phone are required.")
+            return redirect(url_for("manage_workers"))
+            
+        if not validate_phone(phone):
+            flash("Please enter a valid phone number.")
+            return redirect(url_for("manage_workers"))
+            
+        with db() as con:
+            try:
+                con.execute("INSERT INTO workers(name, phone) VALUES (?,?)", (name, phone))
+                flash(f"Worker {name} added.")
+            except sqlite3.IntegrityError:
+                flash("Worker name already exists.")
+        return redirect(url_for("manage_workers"))
+
+    with db() as con:
+        workers = con.execute("SELECT * FROM workers").fetchall()
+    return render_template("manage_workers.html", workers=workers, title="Manage Workers")
+
+@app.route("/admin/delete_worker/<string:worker_name>", methods=["POST"])
+def delete_worker(worker_name):
+    if not session.get("is_admin"):
+        flash("Admin login required.")
+        return redirect(url_for("admin_login"))
+
+    with db() as con:
+        con.execute("DELETE FROM workers WHERE name=?", (worker_name,))
+        flash(f"Worker {worker_name} deleted.")
+    return redirect(url_for("manage_workers"))
 
 @app.route("/logout")
 def logout():
@@ -229,8 +316,9 @@ def clean(report_id):
 
 @app.route("/delete/<int:report_id>", methods=["POST"])
 def delete_report(report_id):
-    if not login_required():
-        return redirect(url_for("login"))
+    if not session.get("is_admin"):
+        flash("Admin login required.")
+        return redirect(url_for("admin_login"))
     
     with db() as con:
         r = con.execute("SELECT photo, cleaned_photo FROM reports WHERE id=?", (report_id,)).fetchone()
